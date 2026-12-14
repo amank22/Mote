@@ -110,6 +110,21 @@ const FILM = (() => {
     const a = K.tilt(t) * Math.asin(Math.min(1, 1 / d));
     return { d, th, c, w, a, f: norm(lin(c, -Math.cos(a), w, Math.sin(a))) };
   }
+  // How much of the sun clears the planet, seen from the camera's place on its path at time t.
+  function sunClear(t) {
+    const { d, c } = camAxes(clamp(t, 0, DUR)), P = mul(c, d), tca = -dot(P, sun);
+    return tca > 0 ? ss(-.0006, .0012, len(add(P, mul(sun, tca))) - 1) : 1;
+  }
+  // On the way in, the camera is moving so fast that the sun is covered in a twentieth of a second. Let it sink
+  // instead: it starts to dim half a second before it goes, and is never brighter than it really is. A sunrise is
+  // slow already, and is left alone.
+  function sunEase(t) {
+    const now = sunClear(t);
+    if (now <= 0) return 1;
+    let m = 0;
+    for (let k = 0; k <= 32; k++) m += sunClear(t + .5 * k / 32);
+    return Math.min(1, ss(0, 1, m / 33) / now);
+  }
   function setup(date, home) {
     const ssp = subsolar(date);
     const S = ecef(ssp.lat, ssp.lon), Vh = ecef(home.lat, home.lon);
@@ -179,7 +194,9 @@ const FILM = (() => {
     const hand = 1 - sp;
     const uref0 = norm(cross(e3, f));
     P = add(P, mul(lin(e3, Math.sin(ts * .23 + 1.1), uref0, .6 * Math.sin(ts * .17)), d * .012 * hand));
-    if (a < 1e-4) f = norm(mul(P, -1));
+    // aim from where the hand has actually put the camera, so the mote does not shift in the frame when the tilt begins
+    const cs = norm(P), ws = norm(sub(w, mul(cs, dot(w, cs))));
+    f = norm(lin(cs, -Math.cos(a), ws, Math.sin(a)));
     const uref = norm(cross(e3, f)), ro = roll(t);
     let up = lin(uref, Math.cos(ro), e3, Math.sin(ro));
     let rt = norm(cross(f, up));
@@ -206,7 +223,7 @@ const FILM = (() => {
       const v = ss(-.0006, .0012, ht);
       sunCol = [23.2 + 7, 54 + 20, 132 + 1].map((b) => v * Math.exp(-b * col - 121 * hz));
     }
-    const off = Math.max(Math.abs(sunScr[0]) / aspect, Math.abs(sunScr[1]));
+    const off = Math.max(Math.abs(sunScr[0]) / aspect, Math.abs(sunScr[1])), sunDim = sunEase(t);
     const fl = (1 - ss(.9, 1.5, off)) * sp * (.25 + .75 * ss(1.2, 30, E)) * (sz > 0 ? 1 : 0);
     // home, on screen
     const hr = sub(homeR, P), hz2 = dot(hr, f);
@@ -215,7 +232,7 @@ const FILM = (() => {
     return {
       t, P, f, rt, up, lens, tau, hero, camRel, camRoom: add(hero, camRel), focus, ap, heroCoc, E, space: sp,
       dap: [0, 0, tau],
-      px: 2 / (lens * resY), sunScr, sunCol: sunCol.map((x) => x * fl), home, dist,
+      px: 2 / (lens * resY), sunScr, sunCol: sunCol.map((x) => x * fl * sunDim), sunDim, home, dist,
     };
   }
 

@@ -5,8 +5,9 @@
 //   python3 -m http.server 8000           (in the repository root, in another terminal)
 //   node tools/record.js --out frames --date 2026-12-14T14:30:00Z --lat 22.5 --lon 79
 //   node tools/score-wav.js score.wav
-//   ffmpeg -framerate 30 -i frames/f%05d.png -i score.wav -c:v libx264 -crf 16 -preset slow -pix_fmt yuv420p \
-//          -c:a aac -b:a 256k -movflags +faststart mote.mp4
+//   ffmpeg -framerate 30 -i frames/f%05d.png -i score.wav \
+//          -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+//          -c:v libx264 -crf 18 -preset slow -c:a aac -b:a 256k -movflags +faststart mote.mp4
 //
 // Options
 //   --out DIR        where the PNG frames go (default: frames). Frames already there are kept, so a run can be resumed.
@@ -71,8 +72,8 @@ const software = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-
       // past the last second of the film the dust keeps drifting, as it does behind the page's end card
       const opt = over > 0 ? { tau0: 60 * (1 - Math.exp(-over / 60)), sway: over } : { tau0: 0, sway: 0 };
       const end = 1 - ss(cfg.fadeOut0, cfg.fadeOut1, t);
-      ENGINE.draw(FILM.state(T, ENGINE.aspect, ENGINE.resY, opt), { fade: ss(0, 1.2, t) * end });
-      $('card').className = 'col'; $('card').style.opacity = win(t, .3, 5.0, 1.3, 1.6).toFixed(3);          // the title
+      ENGINE.draw(FILM.state(T, ENGINE.aspect, ENGINE.resY, opt), { fade: end });
+      $('card').className = 'col'; $('card').style.opacity = (1 - ss(3.4, 5.0, t)).toFixed(3);            // the title, up from the first frame
       $('meta').style.opacity = win(T, 23, 30.5, 1.4, 1.4).toFixed(3);                                    // the date line
       $('closing').className = 'col'; $('closing').style.opacity = (ss(72.4, 74.2, t) * end).toFixed(3);  // the last line
       ENGINE.gl.finish();

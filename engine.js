@@ -154,6 +154,7 @@ const ENGINE = (() => {
     gl.uniform1f(u.uRoom, 1 - st.space); gl.uniform1f(u.uHeroVis, 1 - asMote);
     gl.uniform1f(u.uTime, st.t); gl.uniform1f(u.uFrame, frame);
     gl.uniform3fv(u.uDap, st.dap); gl.uniform1f(u.uGlow, 1 - FILM.V.ss(1.7, 3, st.dist)); gl.uniform1f(u.uGlint, glint);
+    gl.uniform1f(u.uSunDim, st.sunDim === undefined ? 1 : st.sunDim);
     ['uNoise', 'uDay', 'uClouds', 'uLights', 'uCoast', 'uElev'].forEach((n, i) => gl.uniform1i(u[n], i));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // dust

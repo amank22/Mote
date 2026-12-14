@@ -22,7 +22,7 @@ An eighty-second film that is not a video. It is one unbroken shot, drawn live i
 ## What is real in it
 
 - **The light.** The sun's position is worked out for the current date and time, so the terminator, the season and which cities are in the dark are right for the minute you press Begin. The button at the end replays the film at the time of your next sunrise.
-- **Where you are.** The planet is turned so the camera's ground track crosses your region, which is marked "Near you" with your local time. The region is a guess from your clock's time zone, made in the page. Nothing is sent anywhere and there is no location prompt.
+- **Where you are.** The planet is turned so the camera's ground track crosses your region, which is marked "Near you" with your local time. The region is a guess from your clock's time zone, made in the page. It is not sent anywhere, and there is no location prompt.
 - **The Earth.** Surface colour, elevation and city lights are NASA imagery. The clouds are one still map, not today's weather.
 - **The air.** The atmosphere is not a blue rim painted on. Each pixel integrates single scattering (Rayleigh, Mie and ozone) along its view ray, which is where the thin blue line, the red of the sunrise and the planet's shadow in its own air come from.
 
@@ -30,7 +30,7 @@ What is invented: the room, the dust, the camera and the scale. In the room's un
 
 ## How it is made
 
-There is no video file, no audio file, no 3D library and no build step: about 87 KB of hand-written JavaScript and GLSL (30 KB gzipped) and five maps of the Earth (3.2 MB).
+There is no video file, no audio file, no 3D library and no build step: about 88 KB of hand-written JavaScript and GLSL (31 KB gzipped) and five maps of the Earth (3.2 MB).
 
 | File | What is in it |
 |---|---|
@@ -42,7 +42,7 @@ There is no video file, no audio file, no 3D library and no build step: about 87
 | `index.html` | The page: title card, player bar, captions, end card. |
 | `maps/` | Day colour, cloud opacity, city lights, elevation, and a distance field of the coastline (it keeps the shores sharp when the camera is close). |
 
-The scale change is the trick the film rests on. The planet's radius is 0.05 mm in room units, so the camera really does travel from 42 cm away to 0.017 mm above the surface in one move. While the planet is smaller than a pixel it is drawn as one more glinting mote, with the same brightness the planet would have; once it is larger it is drawn as a planet.
+The scale change is the trick the film rests on. The planet's radius is 0.05 mm in room units, so the camera really does travel from 42 cm away to 0.017 mm above the surface in one move. While the planet is smaller than a pixel it is drawn as one more glinting mote; once it is larger it is drawn as a planet.
 
 ## Run it yourself
 
@@ -64,11 +64,13 @@ npm i playwright && npx playwright install chromium
 python3 -m http.server 8000 &
 node tools/record.js --out frames --date 2026-12-14T14:30:00Z --lat 22.5 --lon 79
 node tools/score-wav.js score.wav
-ffmpeg -framerate 30 -i frames/f%05d.png -i score.wav -c:v libx264 -crf 16 -preset slow \
-       -pix_fmt yuv420p -c:a aac -b:a 256k -movflags +faststart mote.mp4
+ffmpeg -framerate 30 -i frames/f%05d.png -i score.wav \
+       -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" \
+       -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+       -c:v libx264 -crf 18 -preset slow -c:a aac -b:a 256k -movflags +faststart mote.mp4
 ```
 
-It renders in software by default, which works on a machine without a GPU and takes about a second and a half a frame at 1920×1080. `--part k/K` splits the frames between several processes.
+It renders in software by default, which works on a machine without a GPU but is slow: the 2,508 frames of a 1920×1080 video took about half an hour on four cores, with four processes sharing the frames (`--part 0/4` to `--part 3/4`).
 
 ## Credits
 

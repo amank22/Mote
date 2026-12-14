@@ -16,6 +16,7 @@ uniform vec3 uRt, uUp, uFw;        // camera basis, room axes
 uniform vec3 uCamP;                // camera position in planet radii, from the planet's centre
 uniform vec3 uCamRoom;             // camera position in metres
 uniform vec3 uSun;                 // direction to the sun, which is also where the beam comes from
+uniform float uSunDim;             // the sun sinking, just before the planet covers it
 uniform vec3 uBeamC, uBx, uBy;     // the window's beam: a point on its axis and two cross axes
 uniform mat3 uRot;                 // room axes -> the planet's own axes
 uniform float uLens, uPx, uExp, uRoom, uHeroVis, uTime, uFrame;
@@ -133,7 +134,7 @@ vec3 planet(vec3 ro, vec3 rd, float dither){
   float q2 = dot(m, m);
   float mu = dot(rd, uSun);
   float sunA = mu > 0. ? asin(min(length(cross(rd, uSun)), 1.)) : PI;
-  vec3 disc = SUN * smoothstep(.00465 + uPx, .00465 - uPx, sunA) * (1. - .45 * smoothstep(0., .00465, sunA));
+  vec3 disc = SUN * uSunDim * smoothstep(.00465 + uPx, .00465 - uPx, sunA) * (1. - .45 * smoothstep(0., .00465, sunA));
   if (q2 > RA * RA || (b > 0. && dot(ro, ro) > RA * RA)) return disc * gain;
   float sA = sqrt(RA * RA - q2);
   float t0 = max(-b - sA, 0.), t1 = -b + sA;
