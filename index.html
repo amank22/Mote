@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mote</title>
+<meta name="claude:search" content="Mote is an eighty-second film drawn live in the browser with WebGL, one unbroken shot. It opens on dust drifting in a sunbeam, falls into a single speck until it becomes the Earth, lit as it is at the minute of viewing, crosses an orbital sunrise and pulls back out to the dust. Press Begin to play it with a synthesised score, then pause, scrub, mute or go full screen from the bar. A short real-time shader film in the spirit of Pale Blue Dot.">
+<meta name="description" content="An eighty-second film drawn live in your browser, one unbroken shot: dust in a sunbeam, one speck that turns out to be the Earth, lit as it is this minute, and back.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Mote">
+<meta property="og:description" content="An eighty-second film drawn live in your browser. The Earth in it is lit the way it is this minute.">
+<meta property="og:url" content="https://amank22.github.io/mote/">
+<meta property="og:image" content="https://amank22.github.io/mote/stills/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#050403">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23050403'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f0bd72'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* One world: a dark room and a blade of sun. Words sit low and left, out of the light, and never cross it. */
+  --ink:#050403;
+  --dust:#efe4d0;
+  --dim:rgba(239,228,208,.64);
+  --faint:rgba(239,228,208,.24);
+  --beam:#f0bd72;
+  --display:"Newsreader","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --mono:"DM Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --gutter:clamp(20px,5.4vw,76px);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--ink);color:var(--dust);overflow:hidden}
+body{font-family:var(--mono);font-weight:300;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body.quiet{cursor:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+button{font:inherit;color:inherit}
+:focus-visible{outline:1px solid var(--beam);outline-offset:4px}
+.label{font:300 11px/1.5 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+
+/* the column of words, bottom left */
+.col{position:fixed;left:0;bottom:0;max-width:100%;padding:0 var(--gutter) clamp(64px,11vh,112px);display:flex;flex-direction:column;align-items:flex-start;gap:clamp(14px,2.4vh,24px);pointer-events:none;transition:opacity .9s ease,visibility 0s linear .9s}
+.col::before{content:"";position:absolute;z-index:-1;left:-20%;bottom:-30%;width:160%;height:190%;background:radial-gradient(closest-side,rgba(5,4,3,.72),rgba(5,4,3,0))}
+.col.gone{opacity:0;visibility:hidden}
+.col.show{transition:opacity 1.4s ease}
+h1{margin:0;font-family:var(--display);font-style:italic;font-weight:300;font-size:clamp(64px,10.5vw,148px);line-height:.82;letter-spacing:-.025em}
+.premise{margin:0;max-width:31ch;font-family:var(--display);font-weight:300;font-size:clamp(17px,1.55vw,22px);line-height:1.4;color:var(--dim);text-wrap:balance}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;pointer-events:auto}
+.go{font:400 12px/1 var(--mono);letter-spacing:.24em;text-transform:uppercase;color:var(--ink);background:var(--beam);border:0;border-radius:999px;padding:16px 28px 15px;cursor:pointer;transition:background .25s,color .25s,box-shadow .25s}
+.go:hover{background:#ffd596}
+.go[disabled]{background:transparent;color:var(--dim);box-shadow:inset 0 0 0 1px var(--faint);cursor:default}
+.plain{font:300 11px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--dust);background:none;border:0;padding:8px 0 7px;border-bottom:1px solid var(--faint);cursor:pointer}
+.plain:hover{border-color:var(--beam);color:var(--beam)}
+blockquote{margin:0;max-width:17ch;font-family:var(--display);font-style:italic;font-weight:300;font-size:clamp(26px,min(4.1vw,7.4vh),58px);line-height:1.04;letter-spacing:-.012em;text-wrap:balance}
+blockquote + .label{margin-top:-4px}
+.credits{margin:0;max-width:min(78ch,100%);font:300 11px/1.65 var(--mono);letter-spacing:.03em;color:var(--dim)}
+#closing .after{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(14px,2.4vh,22px);opacity:0;visibility:hidden;transition:opacity 1.2s ease}
+#closing.ended .after{opacity:1;visibility:visible}
+
+/* the two things said during the film */
+#meta{position:fixed;left:var(--gutter);bottom:clamp(74px,13vh,128px);opacity:0;pointer-events:none}
+#meta p{margin:0}
+#meta .say{font-family:var(--display);font-style:italic;font-weight:300;font-size:clamp(20px,2.1vw,30px);line-height:1.15;margin-bottom:8px}
+#home{position:fixed;width:0;height:0;opacity:0;pointer-events:none}
+#home i{position:absolute;left:-10px;top:-10px;width:20px;height:20px;border:1px solid var(--dust);border-radius:50%}
+#home i::after{content:"";position:absolute;left:19px;top:9px;width:22px;border-top:1px solid var(--dust)}
+#home span{position:absolute;left:38px;top:-8px;white-space:nowrap;color:var(--dust);text-shadow:0 0 10px #000,0 0 3px #000}
+#home.flip i::after{left:auto;right:19px}
+#home.flip span{left:auto;right:38px}
+
+/* the bar */
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px 14px;padding:34px clamp(14px,3vw,40px) 16px;background:linear-gradient(to top,rgba(5,4,3,.72),rgba(5,4,3,0));opacity:0;pointer-events:none;transition:opacity .35s}
+#bar.on{opacity:1;pointer-events:auto}
+#bar button{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:none;display:grid;place-items:center;cursor:pointer}
+#bar button:hover{background:rgba(239,228,208,.12)}
+#bar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+#bar svg .f{fill:currentColor;stroke:none}
+#time{flex:none;font:300 11px/1 var(--mono);letter-spacing:.08em;font-variant-numeric:tabular-nums;color:var(--dim)}
+.track{position:relative;flex:1;min-width:0;height:38px;display:flex;align-items:center}
+.track i{position:absolute;top:50%;width:1px;height:9px;margin-top:-4.5px;background:var(--dim);pointer-events:none}
+#seek{-webkit-appearance:none;appearance:none;width:100%;height:38px;margin:0;background:none;cursor:pointer;--p:0%}
+#seek::-webkit-slider-runnable-track{height:2px;background:linear-gradient(to right,var(--beam) var(--p),var(--faint) var(--p))}
+#seek::-moz-range-track{height:2px;background:linear-gradient(to right,var(--beam) var(--p),var(--faint) var(--p))}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;margin-top:-4.5px;border-radius:50%;background:var(--beam);border:0}
+#seek::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--beam);border:0}
+@media (max-width:520px){ #time{display:none} blockquote{max-width:14ch} }
+@media (max-height:480px){ .col{gap:10px;padding-bottom:44px} h1{font-size:clamp(48px,17vh,96px)} .premise{font-size:16px;max-width:44ch} .credits{font-size:10px;line-height:1.5} }
+@media (prefers-reduced-motion:reduce){ .col,.col.show,#closing .after,#bar{transition:none} }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The film: dust in a sunbeam, the Earth, and back"></canvas>
+
+<main class="col" id="card">
+  <h1>Mote</h1>
+  <p class="premise">Eighty seconds, one unbroken shot, drawn live as you watch. The Earth in it is lit the way it is this minute.</p>
+  <div class="row">
+    <button class="go" id="begin" disabled>Begin</button>
+    <span class="label" id="status" role="status">Loading the Earth</span>
+  </div>
+</main>
+
+<div id="meta" aria-live="polite">
+  <p class="say" id="say">Earth, lit as it is this minute.</p>
+  <p class="label" id="stamp"></p>
+</div>
+<div id="home" aria-hidden="true"><i></i><span class="label" id="homeText"></span></div>
+
+<section class="col gone" id="closing">
+  <blockquote>&hellip;a mote of dust suspended in a sunbeam.</blockquote>
+  <p class="label">Carl Sagan, Pale Blue Dot, 1994</p>
+  <div class="after">
+    <div class="row">
+      <button class="go" id="again">Watch again</button>
+      <button class="plain" id="sunrise" hidden>Watch it at your next sunrise</button>
+    </div>
+    <p class="credits">Earth&rsquo;s surface and city lights are NASA Visible Earth imagery; the clouds are Tom Patterson&rsquo;s Natural Earth III, the coastlines Natural Earth. The dust, the light, the air and every note of the score are computed in your browser. Where you are is a guess from your clock&rsquo;s time zone.</p>
+  </div>
+</section>
+
+<div id="bar">
+  <button id="pp" aria-label="Pause"></button>
+  <span id="time">0:00 / 1:20</span>
+  <div class="track">
+    <input id="seek" type="range" min="0" max="80" step="0.01" value="0" aria-label="Position in the film">
+    <i style="left:27.5%" title="Arrival"></i><i style="left:44.4%" title="Sunrise"></i><i style="left:72.5%" title="Leaving"></i>
+  </div>
+  <button id="mute" aria-label="Mute"></button>
+  <button id="fs" aria-label="Full screen"></button>
+</div>
+
+<script src="shaders.js"></script>
+<script src="film.js"></script>
+<script src="engine.js"></script>
+<script src="score.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const card = $('card'), closing = $('closing'), bar = $('bar'), seekEl = $('seek'), status = $('status'), begin = $('begin');
+  if (!ENGINE.ok) {
+    status.textContent = ENGINE.why;
+    $('c').style.display = 'none';
+    return;
+  }
+  const ICON = {
+    play: '<svg viewBox="0 0 18 18"><path class="f" d="M5 3.2v11.6L14.6 9z"/></svg>',
+    pause: '<svg viewBox="0 0 18 18"><path d="M5.6 3.6v10.8M12.4 3.6v10.8" stroke-width="2.2"/></svg>',
+    sound: '<svg viewBox="0 0 18 18"><path class="f" d="M2.5 6.8h2.6L9 3.6v10.8L5.1 11.2H2.5z"/><path d="M11.6 6.4a3.6 3.6 0 0 1 0 5.2M13.6 4.2a6.6 6.6 0 0 1 0 9.6"/></svg>',
+    muted: '<svg viewBox="0 0 18 18"><path class="f" d="M2.5 6.8h2.6L9 3.6v10.8L5.1 11.2H2.5z"/><path d="M12 6.8l4 4.4M16 6.8l-4 4.4"/></svg>',
+    fs: '<svg viewBox="0 0 18 18"><path d="M3 6.6V3h3.6M11.4 3H15v3.6M15 11.4V15h-3.6M6.6 15H3v-3.6"/></svg>',
+  };
+  const DUR = FILM.DUR, ss = FILM.V.ss, clamp = FILM.V.clamp;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const win = (t, a, b, i, o) => ss(a, a + i, t) * (1 - ss(b - o, b, t));
+
+  let date = new Date(), home = FILM.guessHome(date), info = FILM.setup(date, home), dawn = false;
+  let mode = 'title';                       // title → film → end
+  let playing = false, T = 0, Toff = 0, clock0 = 0, tau0 = 0, sway0 = 0, endAt = 0, startAt = 0;
+  let mapsReady = false, mapsFailed = false, score = 'composing', lastMove = -1e9, scrubbing = false, wasPlaying = false;
+  let fade = 0, fadeTo = 1, pending = null;
+  const loaded = performance.now();
+
+  // ---- words that depend on the day
+  function stamp() {
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][date.getUTCMonth()];
+    const p = (n) => String(n).padStart(2, '0');
+    $('stamp').textContent = date.getUTCDate() + ' ' + m + ' ' + date.getUTCFullYear() + ' · ' + p(date.getUTCHours()) + ':' + p(date.getUTCMinutes()) + ' UTC';
+    $('say').textContent = dawn ? 'Earth, as your next sunrise reaches you.' : 'Earth, lit as it is this minute.';
+    let local = '';
+    try { local = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+    $('homeText').textContent = 'Near you' + (local ? ' · ' + local : '');
+    $('sunrise').hidden = !FILM.nextSunrise(new Date(), home);
+  }
+  stamp();
+
+  // ---- loading
+  function ready() {
+    if (mapsFailed) { status.textContent = 'The maps of the Earth did not load. Reload the page to try again.'; return; }
+    if (!mapsReady) return;
+    if (score === 'composing') { status.textContent = 'Composing the score'; return; }
+    begin.disabled = false;
+    status.textContent = score === 'none' ? 'No sound on this device; the film plays silent' : 'Sound on';
+  }
+  ENGINE.loadMaps((f) => { if (!mapsReady) status.textContent = 'Loading the Earth ' + Math.round(f * 100) + '%'; })
+    .then(() => { mapsReady = true; ready(); }, () => { mapsFailed = true; ready(); });
+  SCORE.compose().then(() => { score = 'ready'; ready(); }, () => { score = 'none'; ready(); });
+
+  // ---- transport
+  const now = () => performance.now();
+  const filmT = () => (playing ? Math.min(DUR, Toff + (now() - clock0) / 1000) : Toff);
+  function play() {
+    if (mode !== 'film' || playing || T >= DUR) return;
+    SCORE.unlock(); SCORE.play(T);
+    Toff = T; clock0 = now(); playing = true; paint();
+  }
+  function pause() {
+    if (!playing) return;
+    Toff = T = filmT(); playing = false; SCORE.stop(); paint();
+  }
+  function seek(t) {
+    t = clamp(t, 0, DUR);
+    if (mode === 'end' && t < DUR - .05) { mode = 'film'; closing.classList.remove('ended'); }
+    Toff = T = t;
+    if (playing) { clock0 = now(); SCORE.play(T); }
+  }
+  function start(at) {                     // the first Begin: the title frame is the film's first frame, so nothing cuts
+    const idle = still ? 0 : (now() - loaded) / 1000;
+    tau0 = still ? 0 : 80 * (1 - Math.exp(-idle / 80)); sway0 = idle;
+    mode = 'film'; T = Toff = at || 0; startAt = now();
+    card.classList.add('gone'); card.setAttribute('aria-hidden', 'true');
+    play();
+  }
+  function restart(d, isDawn) {            // from the end card: through black, then from the top
+    SCORE.unlock();
+    fadeTo = 0;
+    pending = () => {
+      date = d; dawn = isDawn; info = FILM.setup(date, home); stamp();
+      tau0 = 0; sway0 = 0; mode = 'film'; T = Toff = 0; playing = false;
+      closing.classList.remove('ended', 'show'); closing.classList.add('gone');
+      fadeTo = 1; play();
+    };
+  }
+  function paint() {
+    $('pp').innerHTML = playing ? ICON.pause : ICON.play; $('pp').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    $('mute').innerHTML = SCORE.muted ? ICON.muted : ICON.sound; $('mute').setAttribute('aria-label', SCORE.muted ? 'Sound on' : 'Mute');
+  }
+  $('fs').innerHTML = ICON.fs; paint();
+
+  begin.addEventListener('click', () => { if (!begin.disabled && mode === 'title') start(resumeAt); });
+  $('again').addEventListener('click', () => restart(new Date(), false));
+  $('sunrise').addEventListener('click', () => { const d = FILM.nextSunrise(new Date(), home); if (d) restart(d, true); });
+  $('pp').addEventListener('click', () => (playing ? pause() : play()));
+  $('mute').addEventListener('click', () => { SCORE.setMuted(!SCORE.muted); paint(); });
+  $('fs').addEventListener('click', () => {
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else { const p = document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); }
+    } catch (e) {}
+  });
+  $('c').addEventListener('click', () => { if (mode === 'film') { if (playing) pause(); else play(); lastMove = now(); } });
+  seekEl.addEventListener('pointerdown', () => { scrubbing = true; wasPlaying = playing; if (playing) pause(); });
+  seekEl.addEventListener('input', () => seek(Number(seekEl.value)));
+  const release = () => { if (scrubbing) { scrubbing = false; if (wasPlaying && mode === 'film') play(); } };
+  seekEl.addEventListener('pointerup', release); seekEl.addEventListener('pointercancel', release); seekEl.addEventListener('change', release);
+  addEventListener('pointermove', () => { lastMove = now(); });
+  addEventListener('pointerdown', () => { lastMove = now(); });
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const onButton = e.target && e.target.tagName === 'BUTTON', onSeek = e.target === seekEl;
+    if (mode === 'title') return;
+    lastMove = now();
+    if ((e.key === ' ' || e.key === 'k') && !onButton) { e.preventDefault(); if (playing) pause(); else play(); }
+    else if (e.key === 'm') { SCORE.setMuted(!SCORE.muted); paint(); }
+    else if (e.key === 'f') $('fs').click();
+    else if (e.key === 'ArrowRight' && !onSeek) seek(filmT() + 5);
+    else if (e.key === 'ArrowLeft' && !onSeek) seek(filmT() - 5);
+    else if (e.key === 'Home' && !onSeek) seek(0);
+  });
+
+  // ---- a republish while someone is watching should not send them back to the start
+  let resumeAt = 0;
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ t: mode === 'film' ? Math.round(filmT() * 10) / 10 : 0 }));
+  const boot = (data) => { if (data && data.t > 1 && data.t < DUR - 2) { resumeAt = data.t; begin.textContent = 'Resume'; } };
+  if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+
+  // ---- every frame
+  let prev = now(), slow = 0, frames = 0;
+  const fmt = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  function frame() {
+    requestAnimationFrame(frame);
+    const n = now(), dt = Math.min(250, n - prev); prev = n;
+    let opt;
+    if (mode === 'title') {
+      const idle = still ? 0 : (n - loaded) / 1000;
+      opt = { tau0: still ? 0 : 80 * (1 - Math.exp(-idle / 80)), sway: idle };
+      T = 0;
+    } else if (mode === 'film') {
+      T = filmT();
+      opt = { tau0, sway: sway0 };
+      if (T >= DUR) { mode = 'end'; playing = false; Toff = T = DUR; endAt = n; closing.classList.add('ended'); paint(); }
+    } else {
+      const over = still ? 0 : (n - endAt) / 1000;
+      opt = { tau0: tau0 + 60 * (1 - Math.exp(-over / 60)), sway: sway0 + over };
+      T = DUR;
+    }
+    // through black, when starting over
+    if (fade < fadeTo) fade = Math.min(fadeTo, fade + dt / 600); else if (fade > fadeTo) fade = Math.max(fadeTo, fade - dt / 600);
+    if (fade === 0 && pending) { const p = pending; pending = null; p(); }
+    const st = FILM.state(T, ENGINE.aspect, ENGINE.resY, opt);
+    ENGINE.draw(st, { fade: fade * ss(0, 1400, n - loaded) });
+
+    // if the device cannot keep up, draw fewer pixels rather than drop frames
+    if (mode === 'film' && playing && dt < 200) {
+      slow += dt; frames++;
+      if (frames >= 50) { if (slow / frames > 27 && ENGINE.scale > .42) ENGINE.scale = Math.max(.42, ENGINE.scale * .86); slow = frames = 0; }
+    }
+
+    // words
+    const inFilm = mode !== 'title';
+    $('meta').style.opacity = inFilm ? win(T, 23, 30.5, 1.4, 1.4).toFixed(3) : 0;
+    const h = st.home, near = inFilm && h.on && Math.abs(h.x) < .86 && Math.abs(h.y) < .8;
+    const ho = near && info.tMark > 0 ? win(T, Math.max(info.tMark - 3.2, 22), info.tMark + 3.2, 1, 1) * st.space : 0;
+    const hs = $('home').style; hs.opacity = ho.toFixed(3);
+    if (ho > 0) {
+      hs.left = ((h.x * .5 + .5) * 100).toFixed(2) + '%'; hs.top = ((.5 - h.y * .5) * 100).toFixed(2) + '%';
+      $('home').classList.toggle('flip', (h.x * .5 + .5) * innerWidth > innerWidth - 230);   // keep the label on screen
+    }
+    const q = inFilm && T > 72.4;
+    if (q && closing.classList.contains('gone')) { closing.classList.remove('gone'); closing.classList.add('show'); }
+    if (!q && !closing.classList.contains('gone')) { closing.classList.remove('show', 'ended'); closing.classList.add('gone'); }
+    // the bar
+    const active = n - lastMove < 2600 || scrubbing;
+    bar.classList.toggle('on', mode === 'film' && (!playing || active) && n - startAt > 900);
+    document.body.classList.toggle('quiet', mode === 'film' && playing && !active);
+    if (mode !== 'title' && !scrubbing) { seekEl.value = T; }
+    seekEl.style.setProperty('--p', (T / DUR * 100).toFixed(2) + '%');
+    $('time').textContent = fmt(T) + ' / ' + fmt(DUR);
+  }
+  frame();
+
+  window.__mote = {
+    seek(t) { if (mode === 'title') { card.classList.add('gone'); mode = 'film'; } pause(); seek(t); },
+    set(d, h) { date = d; home = h; info = FILM.setup(d, h); stamp(); return info; },
+    get ready() { return mapsReady; }, get score() { return score; }, get mode() { return mode; }, FILM, ENGINE,
+  };
+})();
+</script>
+</body>
+</html>
